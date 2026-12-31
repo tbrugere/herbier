@@ -1,6 +1,7 @@
 (** When the engine runs a cycle (push then pull). Pure state machine: one cycle
     at a time (push and pull never overlap, architecture §4), a trigger during a
-    cycle runs exactly one more after it, failures back off. *)
+    completed cycle runs exactly one more after it, failures back off (a local
+    write waits for the backoff, other triggers cut it short). *)
 
 type trigger =
   | Start  (** app start *)
@@ -41,9 +42,14 @@ val trigger : state -> trigger -> state * action
       [Run t].
     - [Running] + [Backgrounded] → [background = true], [Nothing].
     - [Running] + [Retry_timer] → unchanged, [Nothing].
+    - [Running] + [Local_write] with [again] already another trigger → that
+      [again] kept, [background = false], [Nothing] (the write would make a
+      failed cycle wait instead of running it).
     - [Running] + any other [t] →
       [Running {again = Some t; background = false}], [Nothing].
     - [Waiting] + [Backgrounded] → [Idle] (attempt kept), [Cancel_timer].
+    - [Waiting] + [Local_write] → unchanged, [Nothing]: the write waits for the
+      retry timer (a burst of writes must not cut the backoff short).
     - [Waiting] + any other [t] ([Retry_timer] included) →
       [Running {again = None; background = false}] (attempt kept), [Run t]; the
       engine clears its timer before running. *)
@@ -57,6 +63,8 @@ val finished : state -> Outcome.stop option -> state * action
       [Nothing], [again] dropped.
     - stopped, retried: attempt + 1; [background] → [Idle], [Nothing] (no timer
       in the background, as [Waiting] + [Backgrounded]; the next [Resume] runs
-      at once), [again] dropped; else [again = Some t] → [Running], [Run t];
-      else [Waiting], [Wait (Backoff.delay ~attempt)].
+      at once), [again] dropped; else [again = Some t], [t] not [Local_write] →
+      [Running], [Run t]; else ([again] [None] or [Some Local_write], dropped:
+      the timer's cycle pushes the write) → [Waiting],
+      [Wait (Backoff.delay ~attempt)].
     - [background] is kept by a completed cycle's [again] rerun. *)
