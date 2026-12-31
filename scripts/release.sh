@@ -13,11 +13,15 @@ set -euo pipefail
 root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 cd "$root"
 . scripts/lib/release-env.sh
+. scripts/lib/patches.sh
 case "${1:-}" in
   "") mode=release task=assembleRelease ;;
   --debug) mode=debug task=assembleDebug ;;
   *) echo "usage: $0 [--debug]" >&2; exit 2 ;;
 esac
+# Before release_env_load: patch-package and its dependencies never see the
+# signing passwords.
+apply_patches "$root"
 release_env_load "$root"
 ok=0
 release_env_check_backend || ok=1

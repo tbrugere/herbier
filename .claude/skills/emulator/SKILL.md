@@ -99,7 +99,7 @@ booting or the map goes blank after an emulator update,
    APK, without Gradle; it falls back to the full `install` (dune build @web,
    cap sync, assembleDebug, adb install -r -d) when the app is missing or the
    APK on the device was not built by `install` from the current native
-   inputs: `android/`, `package.json`, `package-lock.json`,
+   inputs: `android/`, `patches/`, `package.json`, `package-lock.json`,
    `capacitor.config.ts` (content hash of the checkout, uncommitted edits
    included). So the caller needs no decision; run `install` directly only
    to force an APK rebuild. See "Web-only reinstall" below.

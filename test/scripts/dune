@@ -1,4 +1,5 @@
-; Cram tests of scripts/release.sh and scripts/lib/release-env.sh: a cram
+; Cram tests of scripts/release.sh, scripts/lib/release-env.sh and
+; scripts/lib/patches.sh: a cram
 ; dep must sit next to the test, so the files are copied here.
 
 (copy_files
@@ -7,8 +8,11 @@
 (copy_files
  (files %{project_root}/scripts/release.sh))
 
+(copy_files
+ (files %{project_root}/scripts/lib/patches.sh))
+
 (rule
  (copy %{project_root}/.env.prod.example env.prod.example))
 
 (cram
- (deps release-env.sh release.sh env.prod.example))
+ (deps release-env.sh release.sh patches.sh env.prod.example))

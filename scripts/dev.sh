@@ -8,11 +8,14 @@
 # the first non-loopback IPv4 address. Reload the page on the device to pick
 # up a rebuild.
 set -euo pipefail
-cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
+root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
+cd "$root"
+. scripts/lib/patches.sh
 host="${1:-$(ipconfig getifaddr en0 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}')}"
 port="${2:-3000}"
 dist=_build/default/web/dist
 dune build @web
+apply_patches "$root"
 dune build @web --watch &
 watch=$!
 python3 -m http.server "$port" --bind 0.0.0.0 --directory "$dist" &

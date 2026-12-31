@@ -52,6 +52,7 @@ set -euo pipefail
 
 unset CDPATH
 here="$(cd "$(dirname "$0")" && pwd)"
+. "$here/lib/patches.sh"
 # A NODE_OPTIONS preload set by a terminal wrapper breaks node, hence esbuild
 # under dune, npx cap and webview.mjs, as soon as its file is gone.
 unset NODE_OPTIONS
@@ -175,7 +176,7 @@ native_hash() {
   root="$(repo)"
   (
     cd "$root"
-    git ls-files -co --exclude-standard -z -- android package.json package-lock.json capacitor.config.ts \
+    git ls-files -co --exclude-standard -z -- android patches package.json package-lock.json capacitor.config.ts \
       | sort -z | xargs -0 shasum | shasum | awk '{print $1}'
   )
 }
@@ -206,6 +207,7 @@ cmd_install() {
     cd "$root"
     if command -v opam >/dev/null; then eval "$(opam env 2>/dev/null)" || true; fi
     dune build @web
+    apply_patches "$root"
     npx --no-install cap sync android
     cd android && ./gradlew -q assembleDebug
   )
