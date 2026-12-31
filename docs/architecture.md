@@ -332,12 +332,19 @@ Protocol, run by `sync/engine.ml` on app start, on resume, after each local
 write, on sign-in and when its retry timer fires. One cycle at a time
 (`sync_core/cycle/schedule.ml`): a trigger during a cycle runs exactly one more after
 it. A cycle pushes, then pulls only if the push completed (parked entries
-do not stop it). A stopped cycle backs off (10 s doubling to 300 s); any
-trigger but the timer runs at once, keeping the attempt count; going to the
+do not stop it). A stopped cycle backs off (10 s doubling to 300 s); a local write during
+the failed cycle or the wait runs nothing (the timer's cycle pushes it: a burst
+of writes must not turn the backoff into a loop), any other trigger runs at
+once, keeping the attempt count; going to the
 background cancels the timer, and a cycle that stops after the app went to
 the background arms none (the next resume runs at once). A 401 refreshes the
 session before backing off; signed out, the engine stays idle until the next
-sign-in. No online check: a failed fetch is a stop like any other.
+sign-in. No online check: a failed fetch is a stop like any other. Each
+cycle's report and the engine's and the keep-alive's warnings are console
+lines (`sync: …`, `keepalive: …`, never a token); `MainActivity`'s
+`SyncLogChromeClient` copies those two prefixes to logcat (tag `Herbier`) in
+release builds, where Capacitor's logging is off (turning it on would log
+every plugin call's options and results, sessions included).
 
 1. **Push**: for each outbox row in `seq` order, one request per row,
    `POST /rest/v1/<table>` with `Prefer:

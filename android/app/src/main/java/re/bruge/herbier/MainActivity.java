@@ -29,6 +29,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ForegroundRunPlugin.class);
         registerPlugin(VolumeKeyPlugin.class);
         super.onCreate(savedInstanceState);
+        // Sync's console lines reach logcat in release builds too.
+        getBridge().getWebView().setWebChromeClient(new SyncLogChromeClient(getBridge()));
     }
 
     // Here rather than on the WebView: the key arrives whichever view has

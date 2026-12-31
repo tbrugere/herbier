@@ -1576,12 +1576,14 @@ let schedule_trigger_table () =
   check_trigger "Waiting + Backgrounded" waiting2 Schedule.Backgrounded
     (Schedule.Idle {attempt = 2})
     Schedule.Cancel_timer;
+  check_trigger "Waiting + Local_write waits for the timer" waiting2
+    Schedule.Local_write waiting2 Schedule.Nothing;
   List.iter
     (fun t ->
       check_trigger "Waiting + other" waiting2 t
         (Schedule.Running {attempt = 2; again = None; background = false})
         (Schedule.Run t))
-    [Schedule.Start; Resume; Local_write; Signed_in; Manual; Retry_timer]
+    [Schedule.Start; Resume; Signed_in; Manual; Retry_timer]
 
 let schedule_finished_table () =
   check_finished "Idle + anything is unchanged" idle0 None idle0
@@ -1599,11 +1601,23 @@ let schedule_finished_table () =
   check_finished "Running + Signed_out: Idle {0}, Nothing, again dropped"
     (Schedule.Running {attempt = 3; again = Some Manual; background = false})
     (Some Outcome.Signed_out) idle0 Schedule.Nothing;
-  check_finished "Running (again) + a retried stop: Running, Run"
-    (running0_again Schedule.Resume)
+  List.iter
+    (fun t ->
+      check_finished "Running (again, not Local_write) + a retried stop: Run"
+        (running0_again t) (Some (Outcome.Offline "x"))
+        (Schedule.Running {attempt = 1; again = None; background = false})
+        (Schedule.Run t))
+    [Schedule.Start; Resume; Signed_in; Manual];
+  check_finished
+    "Running (again Local_write) + a retried stop: Waiting, Wait, again dropped"
+    (Schedule.Running
+       {attempt = 2; again = Some Local_write; background = false})
     (Some (Outcome.Offline "x"))
-    (Schedule.Running {attempt = 1; again = None; background = false})
-    (Schedule.Run Schedule.Resume);
+    (Schedule.Waiting {attempt = 3})
+    (Schedule.Wait (Backoff.delay ~attempt:3));
+  check_finished "Running (again Local_write) + Signed_out: Idle {0}, Nothing"
+    (running0_again Schedule.Local_write)
+    (Some Outcome.Signed_out) idle0 Schedule.Nothing;
   check_finished
     "Running (not again) + a retried stop: Waiting, Wait (retry_delay 1)"
     running0 (Some (Outcome.Offline "x"))
@@ -1682,13 +1696,59 @@ let schedule_six_failures_back_off_then_cap_then_reset () =
         "10s again" (Some 10) (Ptime.Span.to_int_s d)
   | _ -> Alcotest.fail "expected Wait"
 
-let schedule_waiting_local_write_runs_keeping_the_attempt () =
-  let waiting = Schedule.Waiting {attempt = 3} in
-  let st, act = Schedule.trigger waiting Schedule.Local_write in
-  Alcotest.check state "Running, attempt kept"
-    (Schedule.Running {attempt = 3; again = None; background = false})
-    st;
-  Alcotest.check action "Run" (Schedule.Run Local_write) act
+(* The burst seen on the phone (2026-12-31): local writes keep coming while
+   every cycle fails. Each failed cycle must back off: the writes during the
+   cycle and during the wait run nothing; the timer runs the next cycle. *)
+let schedule_local_writes_do_not_cut_the_backoff () =
+  let st, _ = Schedule.trigger idle0 Schedule.Local_write in
+  let st, act = Schedule.trigger st Schedule.Local_write in
+  Alcotest.check action "a write during the cycle runs nothing" Schedule.Nothing
+    act;
+  let st, act = Schedule.finished st (Some (Outcome.Offline "x")) in
+  Alcotest.check state "Waiting {1}" (Schedule.Waiting {attempt = 1}) st;
+  Alcotest.check action "Wait 10 s"
+    (Schedule.Wait (Backoff.delay ~attempt:1))
+    act;
+  let st =
+    List.fold_left
+      (fun st () ->
+        let st, act = Schedule.trigger st Schedule.Local_write in
+        Alcotest.check action "a write while waiting runs nothing"
+          Schedule.Nothing act;
+        st)
+      st [(); (); ()]
+  in
+  Alcotest.check state "still Waiting {1}" (Schedule.Waiting {attempt = 1}) st;
+  let st, act = Schedule.trigger st Schedule.Retry_timer in
+  Alcotest.check action "the timer runs" (Schedule.Run Retry_timer) act;
+  let st, act = Schedule.trigger st Schedule.Local_write in
+  Alcotest.check action "a write during the retry runs nothing" Schedule.Nothing
+    act;
+  let _, act = Schedule.finished st (Some (Outcome.Transient 503)) in
+  Alcotest.check action "Wait 20 s"
+    (Schedule.Wait (Backoff.delay ~attempt:2))
+    act
+
+let schedule_manual_cuts_the_backoff () =
+  let st, act =
+    Schedule.finished
+      (Schedule.Running {attempt = 0; again = Some Manual; background = false})
+      (Some (Outcome.Offline "x"))
+  in
+  Alcotest.check action "Manual pending at a failure runs at once"
+    (Schedule.Run Manual) act;
+  let _, act = Schedule.finished st (Some (Outcome.Offline "x")) in
+  Alcotest.check action "then backs off"
+    (Schedule.Wait (Backoff.delay ~attempt:2))
+    act;
+  let st, act =
+    Schedule.trigger (Schedule.Waiting {attempt = 2}) Schedule.Manual
+  in
+  Alcotest.check action "Manual while waiting runs at once"
+    (Schedule.Run Manual) act;
+  Alcotest.check state "attempt kept"
+    (Schedule.Running {attempt = 2; again = None; background = false})
+    st
 
 let schedule_signed_out_then_signed_in () =
   let st, _ = Schedule.trigger idle0 Schedule.Start in
@@ -1738,6 +1798,10 @@ let schedule_exhaustive_invariants () =
           (fun t ->
             let was_running = is_running st in
             let st', act = Schedule.trigger st t in
+            (match (st, t, act) with
+            | Schedule.Waiting _, Schedule.Local_write, Schedule.Run _ ->
+                Alcotest.fail "a Local_write ran while waiting"
+            | _ -> ());
             (match act with
             | Schedule.Run run ->
                 Alcotest.(check bool)
@@ -1777,8 +1841,11 @@ let schedule_tests =
       schedule_local_write_during_a_cycle_runs_once_more;
     case "six failures back off 10..300s, capped, then reset by a success"
       schedule_six_failures_back_off_then_cap_then_reset;
-    case "Waiting + Local_write runs at once, attempt kept"
-      schedule_waiting_local_write_runs_keeping_the_attempt;
+    case
+      "local writes during a failing cycle and its wait do not cut the backoff"
+      schedule_local_writes_do_not_cut_the_backoff;
+    case "Manual cuts the backoff, attempt kept"
+      schedule_manual_cuts_the_backoff;
     case "Signed_out idles with no retry; Signed_in restarts"
       schedule_signed_out_then_signed_in;
     case "Waiting + Backgrounded cancels the timer; Resume restarts"
