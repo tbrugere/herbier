@@ -57,6 +57,7 @@ let v app =
       ~at:[cls "record__video"; At.v (Jstr.v "playsinline") Jstr.empty]
       []
   in
+  let touch = W.Viewfinder_touch.v ~video in
   let camera_note = El.p ~at:[cls "record__camera-note"; cls "is-hidden"] [] in
   (* style: the open viewfinder, the facing, the open's number, the released
      flag and the stored observation are refs because they are read and written
@@ -72,7 +73,8 @@ let v app =
   let stop_camera () =
     incr camera_seq;
     Option.iter Capture.close_viewfinder !viewfinder;
-    viewfinder := None
+    viewfinder := None;
+    touch.set_camera None
   in
   let start_camera () =
     incr camera_seq;
@@ -81,6 +83,7 @@ let v app =
       | Ok v when this_open <> !camera_seq -> Capture.close_viewfinder v
       | Ok v ->
           viewfinder := Some v;
+          touch.set_camera (Some (Capture.camera v));
           El.set_class (Jstr.v "is-hidden") true camera_note
       | Error _ when this_open <> !camera_seq -> ()
       | Error e ->
@@ -482,6 +485,7 @@ let v app =
       ~at:[cls "record"]
       [
         video;
+        touch.layer;
         camera_note;
         El.div ~at:[cls "record__top"] [close; offline; gps_pill];
         El.div
@@ -598,6 +602,7 @@ let v app =
         ];
         name.bindings;
         discard.bindings;
+        touch.bindings;
       ]
   in
   {Screen.el; bindings; ready = Screen.now}

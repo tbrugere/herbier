@@ -41,6 +41,9 @@ val open_viewfinder :
 (** Starts the [facing] camera (default [Back]) and shows it in [video] (a
     [<video>]). *)
 
+val camera : viewfinder -> Herbier_bindings.Camera_stream.t
+(** The viewfinder's live stream, for its zoom and focus constraints. *)
+
 val shutter : viewfinder -> (shot, error) result Fut.t
 (** A still from the camera and its preview: [ImageCapture]'s photo at the
     sensor's resolution, or, without it or when it fails (the failure is

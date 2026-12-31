@@ -4,6 +4,7 @@ let () =
       ("pack_text", Pack_text_tests.pack_text);
       ("france_text", France_text_tests.france_text);
       ("zoom", Zoom_tests.zoom);
+      ("camera_touch", Camera_touch_tests.camera_touch);
       ("cover", Cover_tests.cover);
       ("record_plan", Record_plan_tests.record_plan);
       ("observation_plan", Observation_plan_tests.observation_plan);

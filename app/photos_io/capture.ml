@@ -43,6 +43,7 @@ let open_viewfinder ?facing ~video () =
   Camera_stream.attach stream video;
   Fut.ok {stream; video}
 
+let camera v = v.stream
 let frame_quality = 0.92
 
 let still v =
