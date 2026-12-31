@@ -108,8 +108,8 @@ let classify_status_classes () =
 
 let json = Testable.yojson
 
-(* Bodies written out by hand: timestamps in whole seconds UTC (the
-   library's encoding), ids as lowercase strings. *)
+(* Bodies written out by hand: timestamps UTC with 6 fractional digits
+   (the library's encoding), ids as lowercase strings. *)
 let str s = `String s
 
 let plant_full : Plant.t =
@@ -138,11 +138,11 @@ let plant_full_body : Yojson.Safe.t =
       ("authorship", str "L.");
       ("gbif_key", `Int 5414995);
       ("notes", str "Vue au bord du chemin");
-      ("notes_updated_at", str "2026-11-01T10:00:00Z");
+      ("notes_updated_at", str "2026-11-01T10:00:00.000000Z");
       ("cover_photo_id", str "01965d4e-0000-7000-8000-000000000009");
-      ("created_at", str "2026-11-01T10:00:00Z");
-      ("updated_at", str "2026-11-01T10:00:00Z");
-      ("deleted_at", str "2026-11-01T10:00:00Z");
+      ("created_at", str "2026-11-01T10:00:00.000000Z");
+      ("updated_at", str "2026-11-01T10:00:00.000000Z");
+      ("deleted_at", str "2026-11-01T10:00:00.000000Z");
     ]
 
 let reference_one : Reference.t =
@@ -164,11 +164,11 @@ let reference_one_body : Yojson.Safe.t =
       ("id", str "01965d4e-0000-7000-8000-000000000001");
       ("plant_id", str "01965d4e-0000-7000-8000-000000000001");
       ("source", str "gbif");
-      ("fetched_at", str "2026-11-01T10:00:00Z");
+      ("fetched_at", str "2026-11-01T10:00:00.000000Z");
       ("payload", `Assoc [("species", `Assoc [("key", `Int 5414995)])]);
       ("status", str "complete");
-      ("created_at", str "2026-11-01T10:00:00Z");
-      ("updated_at", str "2026-11-01T10:00:00Z");
+      ("created_at", str "2026-11-01T10:00:00.000000Z");
+      ("updated_at", str "2026-11-01T10:00:00.000000Z");
       ("deleted_at", `Null);
     ]
 
@@ -343,12 +343,12 @@ let select_since_plants_with_since () =
   | Ok _ -> Alcotest.fail "expected []"
   | Error e -> Alcotest.failf "expected Ok, got %s" (R.error_to_string e));
   Alcotest.check target_testable
-    "target, since:Some: the filter's bound is since - 5 s in whole seconds"
+    "target, since:Some: the filter's bound is since - 5 s, to the microsecond"
     ( "/rest/v1/plants",
       [
         ("order", "updated_at,id");
         ("select", plants_select_columns);
-        ("updated_at", "gt.2026-11-12T10:00:02Z");
+        ("updated_at", "gt.2026-11-12T10:00:02.654321Z");
       ] )
     (split_target (Mock_http.decoded_target (Mock_http.last ()).url))
 
@@ -369,7 +369,7 @@ let select_since_plants_second_page () =
       [
         ("order", "updated_at,id");
         ("select", plants_select_columns);
-        ("updated_at", "gt.2026-11-12T10:00:02Z");
+        ("updated_at", "gt.2026-11-12T10:00:02.654321Z");
       ] )
     (split_target (Mock_http.decoded_target req.url));
   check_headers_exact "select_since plants, page 1"

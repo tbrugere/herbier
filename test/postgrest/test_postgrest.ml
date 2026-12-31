@@ -301,7 +301,7 @@ let filter_tests =
       `Quick,
       fun () ->
         check_param "gt"
-          ("taken_at", "gt.2026-06-15T00:00:00Z")
+          ("taken_at", "gt.2026-06-15T00:00:00.000000Z")
           (Gt (Observations.taken_at, Value (ptime "2026-06-15T00:00:00Z"))) );
     ( "enum",
       `Quick,
@@ -601,7 +601,7 @@ let input_tests =
           (`Assoc
              [
                ("status", `String "archived");
-               ("created_at", `String "2026-03-01T10:00:00Z");
+               ("created_at", `String "2026-03-01T10:00:00.000000Z");
              ])
           (input_json i) );
     ( "batch is a JSON array",
