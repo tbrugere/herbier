@@ -381,16 +381,31 @@ release-key values are placeholders, the rotation is off; both checks rc=1.
   rc=1
 
 17f. release.sh itself, in a checkout of its own (it finds the root with
-git): an unknown argument is a usage error, rc=2; with nothing set it
-reports the backend and the release-key values together, then stops
-before building, rc=1.
+git): an unknown argument is a usage error, rc=2, before any patch step.
+A node_modules without patch-package (installed before patches/ existed)
+stops it with the npm ci hint, rc=1.
 
   $ mkdir -p rel/scripts/lib && git init -q rel
-  $ cp release.sh rel/scripts/ && cp release-env.sh rel/scripts/lib/
+  $ cp release.sh rel/scripts/ && cp release-env.sh patches.sh rel/scripts/lib/
   $ env -i HOME="$PWD" PATH="$PATH" bash rel/scripts/release.sh --bogus
   usage: rel/scripts/release.sh [--debug]
   [2]
   $ env -i HOME="$PWD" PATH="$PATH" bash rel/scripts/release.sh
+  node_modules predates patches/ (no patch-package): run npm ci
+  [1]
+
+With a stub patch-package (no network, no real patches), the patch step
+runs first, then, with nothing set, release.sh reports the backend and
+the release-key values together and stops before building, rc=1.
+
+  $ mkdir -p rel/node_modules/.bin
+  $ cat > rel/node_modules/.bin/patch-package <<'STUB'
+  > #!/usr/bin/env bash
+  > echo "patch-package $*"
+  > STUB
+  $ chmod +x rel/node_modules/.bin/patch-package
+  $ env -i HOME="$PWD" PATH="$PATH" bash rel/scripts/release.sh
+  patch-package --error-on-fail
   release.sh: HERBIER_SUPABASE_URL is not set (in .env.prod or the environment)
   release.sh: HERBIER_SUPABASE_PUBLISHABLE_KEY is not set (in .env.prod or the environment)
   release.sh: HERBIER_GOOGLE_WEB_CLIENT_ID is not set (in .env.prod or the environment)
