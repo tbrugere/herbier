@@ -57,7 +57,8 @@ let v ~video =
   (* A request that never settles (a WebView quirk, a busy camera) must not
      hold the pinch for good: after [stuck_ms] the next target goes anyway.
      With nothing left to send, the zoom is what the track reached, so a
-     rejected target is not shown nor pinched from. *)
+     rejected target is not shown nor pinched from, and a track that no longer
+     reports a zoom has none. *)
   let rec send = function
     | None -> ()
     | Some z -> (
@@ -73,12 +74,18 @@ let v ~video =
                   incr request;
                   let s, next = Model.sent !sender in
                   sender := s;
-                  match (next, c.range, Camera_stream.zoom c.stream) with
-                  | None, Some r, Some reached when Option.is_none !pinch ->
+                  match (next, Camera_stream.zoom c.stream, !camera) with
+                  | Some _, _, _ -> send next
+                  | None, _, _ when Option.is_some !pinch -> ()
+                  | None, Some reached, Some {range = Some r; _} ->
                       zoom := Model.snap r reached;
                       show_pill ()
-                  | None, _, _ -> ()
-                  | Some _, _, _ -> send next)
+                  | None, None, Some now ->
+                      camera := Some {now with range = None};
+                      show_pill ()
+                  | None, Some _, (Some {range = None; _} | None)
+                  | None, None, None ->
+                      ())
             in
             let (_ : G.timer_id) = G.set_timeout ~ms:stuck_ms settle in
             Fut.await (Camera_stream.set_zoom c.stream z) (fun r ->
@@ -94,6 +101,10 @@ let v ~video =
         sender := s;
         send now
   in
+  let read_range stream =
+    Option.bind (Camera_stream.zoom_capability stream)
+      (fun {Camera_stream.min; max; step} -> Model.range ~min ~max ~step)
+  in
   let set_camera stream =
     incr generation;
     incr request;
@@ -105,11 +116,7 @@ let v ~video =
     camera :=
       Option.map
         (fun stream ->
-          let range =
-            Option.bind (Camera_stream.zoom_capability stream)
-              (fun {Camera_stream.min; max; step} ->
-                Model.range ~min ~max ~step)
-          in
+          let range = read_range stream in
           let focus =
             Model.focus
               ~modes:(Camera_stream.focus_modes stream)
@@ -137,12 +144,22 @@ let v ~video =
     | _ -> None
   in
   (* A pinch starts (again) whenever exactly two fingers are down, from the
-     zoom at that moment. *)
+     zoom at that moment. The capability is read again then: WebView's may
+     not be final when the stream starts (once on the emulator a pinch showed
+     the pill on a track that reported no zoom). *)
   let begin_pinch () =
     (pinch :=
        match (!camera, distance ()) with
-       | Some {range = Some _; _}, Some d0 -> Some (d0, !zoom)
-       | Some {range = Some _ | None; _}, _ | None, _ -> None);
+       | Some c, Some d0 -> (
+           let range = read_range c.stream in
+           camera := Some {c with range};
+           match (range, !sender, Camera_stream.zoom c.stream) with
+           | None, _, _ -> None
+           | Some r, Model.Idle, Some z ->
+               zoom := Model.snap r z;
+               Some (d0, !zoom)
+           | Some _, (Model.Idle | Sending _), _ -> Some (d0, !zoom))
+       | Some _, None | None, _ -> None);
     show_pill ()
   in
   let show_ring (x, y) =
