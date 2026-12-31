@@ -25,6 +25,7 @@ herbier/
                           the filled-in .env.prod is git-ignored
   package.json            Capacitor CLI + plugins, maplibre-gl, pmtiles, exifr, esbuild, sass
   package-lock.json
+  patches/                patch-package patches to node_modules (the background-runner runtime leak, architecture §4 keep-alive)
   capacitor.config.ts     appId, webDir → _build/default/web/dist (filled by `dune build @web`)
   app/                    all Herbier OCaml; one dune library per subdir + main.ml (§2)
   lib/                    libraries with no Herbier-specific knowledge, publishable: postgrest/ (§2)
@@ -1049,17 +1050,19 @@ tests; the spikes (architecture §10), dev pages and manual runs cover them.
 
 ## 7. `scripts/` and CI
 
-- `scripts/`: `dev.sh` (`dune build @web --watch` + `cap run android -l`),
+- `scripts/`: `dev.sh` (`dune build @web --watch`, patch-package, then
+  `cap run android -l`),
   `subset-icons.sh` (Material Symbols subset from `icons.txt`),
   `pmtiles-extract.sh` (region extract, v2), `release.sh` (production build:
-  loads `.env.prod` or else the environment and checks it through
-  `lib/release-env.sh`, then `dune build --profile release @web`, `cap sync`,
-  `gradle assembleRelease`, or `assembleDebug` with `--debug`, the optional
+  patch-package, then loads `.env.prod` or else the environment and checks it
+  through `lib/release-env.sh`, then `dune build --profile release @web`,
+  `cap sync`, `gradle assembleRelease`, or `assembleDebug` with `--debug`, the optional
   key-rotation re-sign, `apksigner verify`, and prints the APK's versions
   and certificate digest; architecture §4),
   `catalog-dump.sh` (`supabase/schema/catalog.json` from the local database,
   §5), `emulator.sh` (one shared headless Android emulator: create the AVD,
-  boot, a lock so device checks take turns, debug install, open a dev page;
+  boot, a lock so device checks take turns, debug install (patch-package,
+  `cap sync`, `assembleDebug`), open a dev page;
   skill `.claude/skills/emulator/`) and `webview.mjs` (a dependency-free
   DevTools Protocol client for the app's WebView: eval, page text, screenshot
   of the viewport or of one element, a forced :active state's colours),
@@ -1103,7 +1106,9 @@ tests; the spikes (architecture §10), dev pages and manual runs cover them.
   source `lib/local-stack.sh` (the tool check, and the stack's URL and keys from
   `supabase status`); `release.sh` sources `lib/release-env.sh` (the
   `.env.prod`/environment loading and checks, tested by
-  `test/scripts/release_env.t`).
+  `test/scripts/release_env.t`); `release.sh`, `emulator.sh` and `dev.sh`
+  source `lib/patches.sh` (patch-package with `--error-on-fail` before
+  Capacitor builds the plugins; "run npm ci" when patch-package is missing).
 - `ci.yml`: `dune build`, `dune test`, the formatting check (`dune build @fmt`,
   ocamlformat installed from opam on the runner), `dune build @web` and checks on
   its output. From M1.9: `dune test` also checks `app/store/tables.ml` against the catalog. A

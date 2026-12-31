@@ -445,16 +445,6 @@ the app is active, then one authenticated query, a select of
 personal data in its log). It logs each run (`keepalive: …` in logcat, the
 last 20 in its KV, shown on `#dev/keepalive`), never a token.
 
-The plugin is patched (`patches/@capacitor+background-runner+3.0.0.patch`,
-applied by `postinstall: patch-package` on `npm ci`/`npm install`, and again,
-idempotently, by `scripts/release.sh` and `scripts/emulator.sh install`).
-Up to 4.1.0 (2026-12) `BackgroundRunner.start()`, called from `load()` and
-every `handleOnResume`, replaces its QuickJS `Runner` without `destroy()`
-(only `handleOnStop` shuts it down), leaking a native JS runtime at launch and
-on each pause→resume without a stop; the patch makes `start()` keep a running
-one and logs `creating JS runtime` when it makes one. Drop it once upstream
-fixes `start()`.
-
 - Its own session. Refresh tokens rotate, so two holders of one session
   break each other (the second to refresh presents a revoked token and GoTrue
   revokes the family). At each sign-in `Auth` exchanges the same Google id
@@ -505,6 +495,18 @@ fixes `start()`.
   refresh token), and the permissions the plugin merges in but the job does
   not use (background location, exact alarms) are removed in the app's
   manifest; POST_NOTIFICATIONS stays for ForegroundRunPlugin (§8).
+
+The plugin is patched (`patches/@capacitor+background-runner+3.0.0.patch`,
+applied by `postinstall: patch-package` on `npm ci`/`npm install`, and again
+by `scripts/release.sh`, `scripts/emulator.sh install` and `scripts/dev.sh`,
+which stop when it does not apply). Up to 4.1.0 (2026-12)
+`BackgroundRunner.start()`, called from `load()` and every `handleOnResume`,
+replaces its QuickJS `Runner` without `destroy()` (only `handleOnStop` shuts
+it down), leaking a native JS runtime at launch and on each pause→resume
+without a stop; the patch makes `start()` keep a running one and logs
+`creating JS runtime` when it makes one. The plugin is pinned to exactly
+3.0.0: bumping it means re-checking the patch against the new `start()`, and
+dropping it once upstream fixes `start()`.
 
 Auth on device: Google sign-in via Credential Manager → Supabase's id-token
 grant (supabase-js's `signInWithIdToken`) → session in Capacitor

@@ -13,11 +13,15 @@ set -euo pipefail
 root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 cd "$root"
 . scripts/lib/release-env.sh
+. scripts/lib/patches.sh
 case "${1:-}" in
   "") mode=release task=assembleRelease ;;
   --debug) mode=debug task=assembleDebug ;;
   *) echo "usage: $0 [--debug]" >&2; exit 2 ;;
 esac
+# Before release_env_load: patch-package and its dependencies never see the
+# signing passwords.
+apply_patches "$root"
 release_env_load "$root"
 ok=0
 release_env_check_backend || ok=1
@@ -46,8 +50,6 @@ if grep -q herbierDev _build/default/web/dist/app.js; then
   echo "release.sh: release bundle contains dev pages (herbierDev)" >&2
   exit 1
 fi
-# Idempotent: patches/ also reaches a node_modules installed before it.
-npx --no-install patch-package
 npx --no-install cap sync android
 (cd android && ./gradlew "$task")
 
