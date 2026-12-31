@@ -17,6 +17,7 @@ type camera = {
 
 let cls c = At.class' (Jstr.v c)
 let ring_ms = 700
+let stuck_ms = 2000
 
 (* Rejections are expected (an OverconstrainedError, a track stopped by a
    flip): the preview just stays as it is. *)
@@ -29,10 +30,11 @@ let v ~video =
   let pill = El.span ~at:[cls "viewfinder-touch__zoom"; cls "is-hidden"] [] in
   let ring = El.span ~at:[cls "viewfinder-touch__focus"] [] in
   let layer = El.div ~at:[cls "viewfinder-touch"] [pill; ring] in
-  (* style: the stream and the gesture's state, owned by the pointer listeners
-     and the promise callbacks below. [generation] changes with the stream, so
-     an answer for an old one is dropped. *)
-  let camera = ref None and generation = ref 0 in
+  (* style: the stream, the gesture's state and the timers, owned by the
+     pointer listeners, the promise callbacks and the timers below.
+     [generation] changes with the stream, so an answer for an old one is
+     dropped; [request] numbers the zoom requests, so each settles once. *)
+  let camera = ref None and generation = ref 0 and request = ref 0 in
   let zoom = ref 1. and sender = ref Model.Idle in
   let pointers : (int * (float * float)) list ref = ref [] in
   let pinch = ref None and press = ref None in
@@ -52,21 +54,36 @@ let v ~video =
     | Some {range = None; _} | None ->
         El.set_class (Jstr.v "is-hidden") true pill
   in
+  (* A request that never settles (a WebView quirk, a busy camera) must not
+     hold the pinch for good: after [stuck_ms] the next target goes anyway.
+     With nothing left to send, the zoom is what the track reached, so a
+     rejected target is not shown nor pinched from. *)
   let rec send = function
     | None -> ()
     | Some z -> (
         match !camera with
         | None -> sender := Model.Idle
         | Some c ->
-            let this = !generation in
+            incr request;
+            let this = !request in
+            let settle () =
+              match this = !request with
+              | false -> ()
+              | true -> (
+                  incr request;
+                  let s, next = Model.sent !sender in
+                  sender := s;
+                  match (next, c.range, Camera_stream.zoom c.stream) with
+                  | None, Some r, Some reached when Option.is_none !pinch ->
+                      zoom := Model.snap r reached;
+                      show_pill ()
+                  | None, _, _ -> ()
+                  | Some _, _, _ -> send next)
+            in
+            let (_ : G.timer_id) = G.set_timeout ~ms:stuck_ms settle in
             Fut.await (Camera_stream.set_zoom c.stream z) (fun r ->
                 ignored "zoom" r;
-                match this = !generation with
-                | false -> ()
-                | true ->
-                    let s, next = Model.sent !sender in
-                    sender := s;
-                    send next))
+                settle ()))
   in
   let zoom_to z =
     match Float.equal z !zoom with
@@ -79,6 +96,7 @@ let v ~video =
   in
   let set_camera stream =
     incr generation;
+    incr request;
     stop_timer refocus;
     sender := Model.Idle;
     pinch := None;

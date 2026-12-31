@@ -155,11 +155,11 @@ let points_of_interest () =
   | true -> false
   | false -> (
       match Jv.call devices "getSupportedConstraints" [||] with
-      | c ->
-          Jv.is_some c
-          && Jv.to_bool
-               ( Jv.get c "pointsOfInterest" |> fun v ->
-                 match Jv.is_some v with true -> v | false -> Jv.false' )
+      | c when Jv.is_some c -> (
+          match Jv.find c "pointsOfInterest" with
+          | Some v when has_type "boolean" v -> Jv.to_bool v
+          | Some _ | None -> false)
+      | _ -> false
       | exception Jv.Error _ -> false)
 
 let apply stream advanced =

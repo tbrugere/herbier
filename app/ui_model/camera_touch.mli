@@ -49,10 +49,10 @@ val sent : sender -> sender * float option
 (** {1 Tap to focus} *)
 
 val tap_slop_px : float
-(** [10.] *)
+(** [10.] CSS px: a finger's jitter, as 5e's tap. *)
 
 val tap_ms : float
-(** [500.] *)
+(** [500.] ms: longer is a hold, not a tap. *)
 
 val is_tap : dx:float -> dy:float -> ms:float -> bool
 (** One finger lifted within {!tap_slop_px} (Euclidean, inclusive) of where it
@@ -89,4 +89,5 @@ val focus : modes:string list -> points:bool -> focus option
     ["continuous"]. Other modes (["manual"], ["none"]) are ignored. *)
 
 val refocus_ms : int
-(** [3000] *)
+(** [3000] ms: long enough for the single-shot focus to settle and the photo to
+    be taken. *)
