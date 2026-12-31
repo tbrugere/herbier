@@ -60,7 +60,7 @@ module Make (H : HTTP) = struct
   let of_client : C.error -> error = function
     | IOError e -> Offline e
     | BadResponse b -> Bad_response b
-    | ErrorStatus status -> (
+    | ErrorStatus {status; body = _} -> (
         match classify_status status with
         | Paused -> Paused
         | Unauthorized -> Unauthorized
