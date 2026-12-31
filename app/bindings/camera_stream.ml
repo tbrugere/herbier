@@ -16,6 +16,9 @@ let constraints facing =
             );
             ("width", ideal (Jv.of_int 4096));
             ("height", ideal (Jv.of_int 3072));
+            (* Chromium may only expose the zoom capability of a track whose
+               request asked for it. *)
+            ("zoom", Jv.true');
           |] );
     |]
 
@@ -98,3 +101,93 @@ let frame video ~quality =
         (Brr_canvas.C2d.image_src_of_el video)
         ~x:0. ~y:0.;
       Canvas_blob.to_blob canvas ~type':"image/jpeg" ~quality
+
+type zoom_capability = {min : float; max : float; step : float}
+
+let number o field =
+  match Jv.find o field with
+  | Some v when has_type "number" v -> Some (Jv.to_float v)
+  | Some _ | None -> None
+
+(* [getCapabilities] and [getSettings] are missing on old WebViews; a track
+   without them offers nothing. *)
+let track_info stream meth =
+  match video_tracks stream with
+  | [] -> None
+  | track :: _ -> (
+      match Jv.find track meth with
+      | Some f when has_type "function" f -> (
+          match Jv.call track meth [||] with
+          | info when has_type "object" info && Jv.is_some info -> Some info
+          | _ -> None
+          | exception Jv.Error _ -> None)
+      | Some _ | None -> None)
+
+let zoom_capability stream =
+  let zoom =
+    Option.bind (track_info stream "getCapabilities") (fun c ->
+        Jv.find c "zoom")
+  in
+  match Option.map (fun z -> (z, number z "min", number z "max")) zoom with
+  | Some (z, Some min, Some max) ->
+      Some {min; max; step = Option.value ~default:0. (number z "step")}
+  | Some (_, (Some _ | None), _) | None -> None
+
+let zoom stream =
+  Option.bind (track_info stream "getSettings") (fun s -> number s "zoom")
+
+let focus_modes stream =
+  match
+    Option.bind (track_info stream "getCapabilities") (fun c ->
+        Jv.find c "focusMode")
+  with
+  | Some modes when Jv.is_array modes ->
+      Jv.to_list Fun.id modes
+      |> List.filter_map (fun m ->
+          match has_type "string" m with
+          | true -> Some (Jv.to_string m)
+          | false -> None)
+  | Some _ | None -> []
+
+let points_of_interest () =
+  let devices = Jv.get (Jv.get Jv.global "navigator") "mediaDevices" in
+  match Jv.is_none devices with
+  | true -> false
+  | false -> (
+      match Jv.call devices "getSupportedConstraints" [||] with
+      | c when Jv.is_some c -> (
+          match Jv.find c "pointsOfInterest" with
+          | Some v when has_type "boolean" v -> Jv.to_bool v
+          | Some _ | None -> false)
+      | _ -> false
+      | exception Jv.Error _ -> false)
+
+let apply stream advanced =
+  match video_tracks stream with
+  | [] -> not_supported "no video track"
+  | track :: _ ->
+      promise track "applyConstraints"
+        [|Jv.obj [|("advanced", Jv.of_list Fun.id [Jv.obj advanced])|]|]
+        ~ok:ignore
+
+let set_zoom stream z = apply stream [|("zoom", Jv.of_float z)|]
+
+let focus_at stream ~x ~y ~single_shot =
+  let point = Jv.obj [|("x", Jv.of_float x); ("y", Jv.of_float y)|] in
+  apply stream
+    (Array.append
+       [|("pointsOfInterest", Jv.of_list Fun.id [point])|]
+       (match single_shot with
+       | true -> [|("focusMode", Jv.of_string "single-shot")|]
+       | false -> [||]))
+
+let focus_continuous stream =
+  apply stream [|("focusMode", Jv.of_string "continuous")|]
+
+type frame_size = {w : int; h : int}
+
+let frame_size video =
+  let v = Brr.El.to_jv video in
+  match (Jv.Int.get v "videoWidth", Jv.Int.get v "videoHeight") with
+  | w, h when w > 0 && h > 0 -> Some {w; h}
+  | _ -> None

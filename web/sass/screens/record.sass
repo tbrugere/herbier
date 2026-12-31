@@ -15,6 +15,8 @@
   width: 100%
   height: 100%
   object-fit: cover
+  // Its pinches and taps are the viewfinder's, not the page's.
+  touch-action: none
 
 .record__camera-note
   position: absolute
@@ -222,3 +224,44 @@
 
 .record button:disabled
   opacity: .5
+
+// Pinch-to-zoom and tap-to-focus on the preview
+// (app/ui/widgets/viewfinder_touch.ml): the layer above the video takes no
+// touch.
+.viewfinder-touch
+  position: absolute
+  inset: 0
+  pointer-events: none
+
+.viewfinder-touch__zoom
+  position: absolute
+  top: calc(64px + env(safe-area-inset-top) + var(--offline-inset))
+  left: 50%
+  transform: translateX(-50%)
+  +widgets.pill
+  +base.ui(13px, 700)
+  padding: 6px 12px
+  background: var(--veil)
+  color: var(--paper)
+
+.viewfinder-touch__focus
+  position: absolute
+  width: 64px
+  height: 64px
+  margin: -32px 0 0 -32px
+  border: 2px solid var(--paper)
+  border-radius: 50%
+  opacity: 0
+  &.is-shown
+    animation: viewfinder-focus 700ms ease-out forwards
+
+@keyframes viewfinder-focus
+  0%
+    opacity: 1
+    transform: scale(1.4)
+  30%
+    opacity: 1
+    transform: scale(1)
+  100%
+    opacity: 0
+    transform: scale(1)

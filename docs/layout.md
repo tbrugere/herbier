@@ -150,7 +150,8 @@ app/
                           WebView setting the multipart boundary)
     web_crypto.ml         getRandomValues and the SHA-256 digest, bytes as a string (the sign-in nonce)
     blob_frame.ml         new Blob([prefix, blob, suffix]): a multipart upload's frame around a photo
-    camera_stream.ml      getUserMedia back/front camera, <video> attach, ImageCapture.takePhoto, a video frame as JPEG
+    camera_stream.ml      getUserMedia back/front camera, <video> attach, ImageCapture.takePhoto, a video frame as JPEG,
+                          the track's zoom and focus constraints
     cap_error.ml          binding-level error (plugin unavailable, rejected, unexpected result, invalid path), shared by the cap_*
     cap_call.ml           private: plugin lookup on globalThis.herbier, promise → Fut with errors mapped to Cap_error
     css_var.ml            custom properties: getPropertyValue on the computed style (Brr's computed_style
@@ -421,7 +422,8 @@ app/
     controls' labels), observation_plan.ml (4h: the arrival from Noter (toast, layer), the
     Identifier button's line, what a chosen proposal writes for 4h and 6j), shot_row.ml (4d's
     thumbnail row: a placeholder per shutter tap, in tap order; Enregistrer's gate), cover.ml,
-    zoom.ml, map_filter.ml,
+    zoom.ml, camera_touch.ml (4d's pinch zoom and tap to focus: range, step, pill, the tap
+    mapped through object-fit: cover), map_filter.ml,
     map_sheet.ml, plant_link.ml, ref_text.ml, ref_block.ml (4f's rows that have data,
     and its « Sources » footer),
     long_text.ml (which 4f texts are shown collapsed),
@@ -613,7 +615,7 @@ app/
                           outside the release profile
                           (app/dev_pages.ml, see app/dune)
     widgets/              button, icon_button, chip, adder, card, list_row, tab_bar, sheet, dialog, text_field, inline_text, switch,
-                          photo_grid, preview_img, icon, viewer_zoom (imperative), mini_map (4h's MapLibre map);
+                          photo_grid, preview_img, icon, viewer_zoom (imperative), viewfinder_touch (4d's pinch zoom and tap to focus), mini_map (4h's MapLibre map);
                           month_grid; identify_glyph (M9: the Identifier glyph as inline SVG, not a Material
                           Symbol, its vein cut out by a mask); toast (a short status line in one live region
                           mounted at startup: 4h's arrival from Noter); fab (the floating round « + » of 4l);
