@@ -81,8 +81,9 @@ module Make (H : HTTP) : sig
       [Range: <page * page_size>-<page * page_size + page_size - 1>],
       [Accept: application/json], [Prefer: missing=default] (the library's;
       PostgREST ignores it on a GET). The bound is rendered by [Postgrest.Col]
-      in whole seconds UTC (["…Z"]), which only widens the overlap. Rows decoded
-      with {!Synced.row}, in the server's order. Errors as {!upsert}.
+      UTC to the microsecond (["…T10:00:02.654321Z"]), so the overlap is exactly
+      {!overlap}. Rows decoded with {!Synced.row}, in the server's order. Errors
+      as {!upsert}.
 
       Paging is the caller's: one pull of a table keeps [since] fixed and asks
       pages 0, 1, … until one has fewer than [page_size] rows (architecture §4,

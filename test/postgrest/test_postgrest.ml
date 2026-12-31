@@ -31,7 +31,7 @@ let string_of_row_error = function
 
 let string_of_error : C.error -> string = function
   | C.IOError e -> "IOError " ^ e
-  | C.ErrorStatus n -> "ErrorStatus " ^ string_of_int n
+  | C.ErrorStatus {status; body = _} -> "ErrorStatus " ^ string_of_int status
   | C.BadResponse (Client.RowError (i, e)) ->
       Printf.sprintf "BadResponse (RowError (%d, %s))" i (string_of_row_error e)
   | C.BadResponse Client.ExpectedArray -> "BadResponse ExpectedArray"
@@ -301,7 +301,7 @@ let filter_tests =
       `Quick,
       fun () ->
         check_param "gt"
-          ("taken_at", "gt.2026-06-15T00:00:00Z")
+          ("taken_at", "gt.2026-06-15T00:00:00.000000Z")
           (Gt (Observations.taken_at, Value (ptime "2026-06-15T00:00:00Z"))) );
     ( "enum",
       `Quick,
@@ -601,7 +601,7 @@ let input_tests =
           (`Assoc
              [
                ("status", `String "archived");
-               ("created_at", `String "2026-03-01T10:00:00Z");
+               ("created_at", `String "2026-03-01T10:00:00.000000Z");
              ])
           (input_json i) );
     ( "batch is a JSON array",
@@ -783,7 +783,8 @@ let select_scenarios =
     ( "select_one_missing",
       `Quick,
       fun () ->
-        check_result "406" ~to_json:id_name_json (Error (C.ErrorStatus 406))
+        check_result "406" ~to_json:id_name_json
+          (Error (C.ErrorStatus {status = 406; body = ""}))
           (replay "select_one_missing" (fun () ->
                C.select conn (One id_name_row) (where_id 99) Plants.table)) );
     ( "select_eq_with_space",
@@ -1167,14 +1168,16 @@ let select_scenarios =
       `Quick,
       fun () ->
         let row = Row.col {Col.ty = Not_Null Str; name = "nope"} in
-        check_result "400" ~to_json:(list str) (Error (C.ErrorStatus 400))
+        check_result "400" ~to_json:(list str)
+          (Error (C.ErrorStatus {status = 400; body = ""}))
           (replay "select_bad_column" (fun () ->
                C.select conn (Many row) all Plants.table)) );
     ( "select_bad_table",
       `Quick,
       fun () ->
         let table : plants Col.table = Col.table "nothing" in
-        check_result "404" ~to_json:(list str) (Error (C.ErrorStatus 404))
+        check_result "404" ~to_json:(list str)
+          (Error (C.ErrorStatus {status = 404; body = ""}))
           (replay "select_bad_table" (fun () ->
                C.select conn (Many (Row.col Plants.id)) all table)) );
   ]
@@ -1236,7 +1239,8 @@ let mutation_scenarios =
                 ];
           }
         in
-        check_result "409" ~to_json:unit (Error (C.ErrorStatus 409))
+        check_result "409" ~to_json:unit
+          (Error (C.ErrorStatus {status = 409; body = ""}))
           (replay "insert_duplicate_error" (fun () ->
                C.insert conn ~returning:Zero dup Plants.table)) );
     ( "insert_batch_minimal",
@@ -1261,7 +1265,8 @@ let mutation_scenarios =
     ( "insert_batch_mismatched_keys is a 400 from PostgREST",
       `Quick,
       fun () ->
-        check_result "400" ~to_json:unit (Error (C.ErrorStatus 400))
+        check_result "400" ~to_json:unit
+          (Error (C.ErrorStatus {status = 400; body = ""}))
           (replay "insert_batch_mismatched_keys" (fun () ->
                C.insert_batch conn ~returning:Zero [new_plant; other_plant]
                  Plants.table)) );
@@ -1414,7 +1419,7 @@ let mutation_scenarios =
         let expected =
           match s.status < 400 with
           | true -> ok ()
-          | false -> Error (C.ErrorStatus s.status)
+          | false -> Error (C.ErrorStatus {status = s.status; body = ""})
         in
         check_result "unit" ~to_json:unit expected
           (replay "update_empty_body" (fun () ->
@@ -1431,7 +1436,8 @@ let mutation_scenarios =
     ( "delete_fk_violation",
       `Quick,
       fun () ->
-        check_result "409" ~to_json:unit (Error (C.ErrorStatus 409))
+        check_result "409" ~to_json:unit
+          (Error (C.ErrorStatus {status = 409; body = ""}))
           (replay "delete_fk_violation" (fun () ->
                C.delete conn ~returning:Zero (where_id 1) Plants.table)) );
     ( "delete_returning_array (decode only)",

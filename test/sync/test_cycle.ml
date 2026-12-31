@@ -953,13 +953,21 @@ let pull_same_answers_again_are_unchanged () =
           Alcotest.(check int) (r.table ^ ": replaced = 0") 0 r.replaced)
         reports;
       Alcotest.(check int) "Pull.writes = 0" 0 (Pull.writes reports);
-      (* Each table's cursor follows its fixture's own recording run (the
-         script records a missing file alone): its updated_at minus 5 s, in
-         whole seconds. *)
+      (* Each table's cursor is its fixture's updated_at (the script records
+         a missing file alone): the filter is that minus 5 s, to the
+         microsecond. *)
       let filter table =
+        "updated_at=gt."
+        ^
         match table with
-        | "observations" -> "updated_at=gt.2026-11-21T16:39:29Z"
-        | _ -> "updated_at=gt.2026-11-12T12:25:24Z"
+        | "plants" -> "2026-11-12T12:25:24.680827Z"
+        | "tags" -> "2026-11-12T12:25:24.323122Z"
+        | "observations" -> "2026-11-21T16:39:29.799294Z"
+        | "photos" -> "2026-11-12T12:25:24.508002Z"
+        | "plant_tags" -> "2026-11-12T12:25:24.542462Z"
+        | "plant_refs" -> "2026-11-12T12:25:24.615646Z"
+        | "reference" -> "2026-11-12T12:25:24.652692Z"
+        | t -> Alcotest.failf "unexpected table %s" t
       in
       List.iter
         (fun (r : Mock_http.request) ->
