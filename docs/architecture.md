@@ -323,11 +323,10 @@ a few seconds of overlap (`updated_at=gt.<last_pulled_at - 5 s>`), which LWW
 makes idempotent.
 
 The local store keeps timestamps to the microsecond, as `timestamptz` does,
-but `Postgrest.Col` encodes a `TimestampTz` with whole seconds
-(`Ptime.to_rfc3339` without `~frac_s`), so until that encoder passes
-`~frac_s:6` a pushed `created_at`, `at` or `notes_updated_at` loses its
-fractional digits and the next pull brings back the truncated value.
-`updated_at` is unaffected (the server sets it).
+and `Postgrest.Col` encodes a `TimestampTz` with 6 fractional digits UTC
+(`Ptime.to_rfc3339 ~frac_s:6`, `…T10:00:00.000000Z`): a pushed `created_at`,
+`at` or `notes_updated_at` keeps its microseconds, and the pull filter's bound
+is exactly the cursor minus 5 s.
 
 Protocol, run by `sync/engine.ml` on app start, on resume, after each local
 write, on sign-in and when its retry timer fires. One cycle at a time
