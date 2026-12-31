@@ -46,6 +46,8 @@ if grep -q herbierDev _build/default/web/dist/app.js; then
   echo "release.sh: release bundle contains dev pages (herbierDev)" >&2
   exit 1
 fi
+# Idempotent: patches/ also reaches a node_modules installed before it.
+npx --no-install patch-package
 npx --no-install cap sync android
 (cd android && ./gradlew "$task")
 

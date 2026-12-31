@@ -175,7 +175,7 @@ native_hash() {
   root="$(repo)"
   (
     cd "$root"
-    git ls-files -co --exclude-standard -z -- android package.json package-lock.json capacitor.config.ts \
+    git ls-files -co --exclude-standard -z -- android patches package.json package-lock.json capacitor.config.ts \
       | sort -z | xargs -0 shasum | shasum | awk '{print $1}'
   )
 }
@@ -206,6 +206,8 @@ cmd_install() {
     cd "$root"
     if command -v opam >/dev/null; then eval "$(opam env 2>/dev/null)" || true; fi
     dune build @web
+    # Idempotent: patches/ also reaches a node_modules installed before it.
+    npx --no-install patch-package
     npx --no-install cap sync android
     cd android && ./gradlew -q assembleDebug
   )

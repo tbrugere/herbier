@@ -1,0 +1,17 @@
+diff --git a/node_modules/@capacitor/background-runner/android/src/main/java/io/ionic/backgroundrunner/plugin/BackgroundRunner.kt b/node_modules/@capacitor/background-runner/android/src/main/java/io/ionic/backgroundrunner/plugin/BackgroundRunner.kt
+index 222c642..766d0de 100644
+--- a/node_modules/@capacitor/background-runner/android/src/main/java/io/ionic/backgroundrunner/plugin/BackgroundRunner.kt
++++ b/node_modules/@capacitor/background-runner/android/src/main/java/io/ionic/backgroundrunner/plugin/BackgroundRunner.kt
+@@ -37,6 +37,12 @@ class BackgroundRunner(context: android.content.Context) {
+     }
+ 
+     fun start() {
++        // Herbier patch: load() and every handleOnResume call start(), but only
++        // handleOnStop calls shutdown(), so launch and each pause->resume without
++        // a stop dropped a live QuickJS runtime (Runner has no finalizer; only
++        // destroy() frees it). Keep the running one. Remove once upstream fixes it.
++        if (this.runner != null) return
++        android.util.Log.d("Background Runner", "creating JS runtime")
+         this.runner = Runner()
+     }
+ 
