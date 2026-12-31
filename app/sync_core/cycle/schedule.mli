@@ -1,7 +1,7 @@
 (** When the engine runs a cycle (push then pull). Pure state machine: one cycle
     at a time (push and pull never overlap, architecture §4), a trigger during a
-    cycle runs exactly one more after it, failures back off (a local write waits
-    for the backoff, other triggers cut it short). *)
+    completed cycle runs exactly one more after it, failures back off (a local
+    write waits for the backoff, other triggers cut it short). *)
 
 type trigger =
   | Start  (** app start *)
@@ -42,6 +42,9 @@ val trigger : state -> trigger -> state * action
       [Run t].
     - [Running] + [Backgrounded] → [background = true], [Nothing].
     - [Running] + [Retry_timer] → unchanged, [Nothing].
+    - [Running] + [Local_write] with [again] already another trigger → that
+      [again] kept, [background = false], [Nothing] (the write would make a
+      failed cycle wait instead of running it).
     - [Running] + any other [t] →
       [Running {again = Some t; background = false}], [Nothing].
     - [Waiting] + [Backgrounded] → [Idle] (attempt kept), [Cancel_timer].

@@ -44,6 +44,19 @@ let trigger state trigger =
   | Running {attempt; again; background = _}, Backgrounded ->
       (Running {attempt; again; background = true}, Nothing)
   | Running _, Retry_timer -> (state, Nothing)
+  (* A write must not replace a pending trigger that cuts the backoff (see
+     [Waiting] below), or a failed cycle would wait instead of running it. *)
+  | ( Running
+        {
+          attempt;
+          again =
+            Some
+              (Start | Resume | Signed_in | Manual | Retry_timer | Backgrounded)
+            as again;
+          background = _;
+        },
+      Local_write ) ->
+      (Running {attempt; again; background = false}, Nothing)
   | ( Running {attempt; again = _; background = _},
       (Start | Resume | Local_write | Signed_in | Manual) ) ->
       (Running {attempt; again = Some trigger; background = false}, Nothing)

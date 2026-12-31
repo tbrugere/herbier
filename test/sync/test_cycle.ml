@@ -1569,9 +1569,17 @@ let schedule_trigger_table () =
       check_trigger "Running (background) + other clears background" running0_bg
         t (running0_again t) Schedule.Nothing;
       check_trigger "Running (again) + other keeps the latest"
-        (running0_again Schedule.Manual)
+        (running0_again Schedule.Local_write)
         t (running0_again t) Schedule.Nothing)
     [Schedule.Start; Resume; Local_write; Signed_in; Manual];
+  List.iter
+    (fun t ->
+      check_trigger "Running (again, not a write) + Local_write keeps it"
+        (Schedule.Running {attempt = 1; again = Some t; background = true})
+        Schedule.Local_write
+        (Schedule.Running {attempt = 1; again = Some t; background = false})
+        Schedule.Nothing)
+    [Schedule.Start; Resume; Signed_in; Manual];
   let waiting2 = Schedule.Waiting {attempt = 2} in
   check_trigger "Waiting + Backgrounded" waiting2 Schedule.Backgrounded
     (Schedule.Idle {attempt = 2})

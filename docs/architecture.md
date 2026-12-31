@@ -334,8 +334,9 @@ write, on sign-in and when its retry timer fires. One cycle at a time
 it. A cycle pushes, then pulls only if the push completed (parked entries
 do not stop it). A stopped cycle backs off (10 s doubling to 300 s); a local write during
 the failed cycle or the wait runs nothing (the timer's cycle pushes it: a burst
-of writes must not turn the backoff into a loop), any other trigger runs at
-once, keeping the attempt count; going to the
+of writes must not turn the backoff into a loop) and does not replace another
+trigger received during the cycle, any other trigger runs at once, keeping the
+attempt count; going to the
 background cancels the timer, and a cycle that stops after the app went to
 the background arms none (the next resume runs at once). A 401 refreshes the
 session before backing off; signed out, the engine stays idle until the next
